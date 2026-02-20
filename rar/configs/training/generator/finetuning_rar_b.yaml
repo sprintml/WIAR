@@ -1,0 +1,82 @@
+experiment:
+  name: "rar-b-finetuning"
+  output_dir: "models/rar/finetuning/rar_b/"
+  logging_dir: "models/rar/finetuning/rar_b/logs"
+  save_every: 50_000
+  eval_every: 50_000
+  generate_every: 5_000
+  log_every: 50
+  checkpoint_every: 250
+  log_grad_norm_every: 1_000
+  resume: True
+  max_train_examples: 100000
+
+model:
+  pretrained_model_path: "models/rar/rar_b.bin" # Path to pretrained RAR model
+  vq_model:
+        codebook_size: 1024
+        token_size: 256
+        num_latent_tokens: 256
+        finetune_decoder: False
+        pretrained_tokenizer_weight: "models/rar/maskgit-vqgan-imagenet-f16-256.bin"
+  generator:
+        hidden_size: 768
+        num_hidden_layers: 24
+        num_attention_heads: 16
+        intermediate_size: 3072
+        dropout: 0.1
+        attn_drop: 0.1
+        class_label_dropout: 0.1
+        image_seq_len: 256
+        condition_num_classes: 1000
+
+        # sampling hyper-params for RAR-B
+        randomize_temperature: 1.0
+        guidance_scale: 16.0
+        guidance_scale_pow: 2.75
+        use_checkpoint: False # True to save memory
+
+        randomness_anneal_start: 0 
+        randomness_anneal_end: 1 
+
+dataset:
+  params:
+        # use pretokenized dataset for speed-up
+      pretokenization: ""
+
+  image_dir: "" # Directory containing your images
+  label_file: "" # Path to JSON file with labels
+  image_size: 256 # Target size for images
+  num_workers: 4
+  preprocessing:
+        resize_shorter_edge: 256
+        crop_size: 256
+        random_crop: False
+        random_flip: True
+
+training:
+    gradient_accumulation_steps: 1
+    per_gpu_batch_size: 4
+    mixed_precision: "bf16"
+    enable_tf32: True
+    enable_wandb: True
+    use_ema: False
+    seed: 42
+    max_train_steps: 1000 #calculate with num steps per epoch  * num epochs, num_steps_per_epoch = num_images/batch_size
+    max_grad_norm: 1.0
+
+optimizer:
+    name: adamw 
+    params:
+        learning_rate: 1e-3
+        beta1: 0.9
+        beta2: 0.96
+        weight_decay: 0.03
+
+lr_scheduler:
+    scheduler: "cosine"
+    params:
+        learning_rate: ${optimizer.params.learning_rate}
+        warmup_steps: 62_500 
+        end_lr: 1e-5
+
